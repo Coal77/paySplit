@@ -39,7 +39,6 @@ the project setup is completed.
 ## Environment Variables
 
 Required environment variables will be documented here.
-Never commit actual credentials or API keys.
 
 ## Project Status
 
