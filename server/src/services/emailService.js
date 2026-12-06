@@ -1,9 +1,19 @@
+let customTestTransport = null;
+
+export function setEmailTransportForTest(transportFn) {
+    customTestTransport = transportFn;
+}
+
 /**
  * Pluggable transactional email service.
  * - Uses Resend REST API when RESEND_API_KEY is configured.
  * - Falls back to console logging in local development when no API key is set yet.
  */
 async function sendEmail({ to, subject, html, text }) {
+    if (customTestTransport) {
+        return customTestTransport({ to, subject, html, text });
+    }
+
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM || 'PaySplit <onboarding@resend.dev>';
 
