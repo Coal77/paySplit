@@ -12,7 +12,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - **Backend:** Node.js + Express 5 (`ESM`)
 - **Database:** PostgreSQL (`pg` driver, append-only SQL migrations)
 - **Validation & Security:** Zod, `bcryptjs`, JWT Bearer auth, Helmet, `express-rate-limit`
-- **Integrations:** Resend (transactional email), Dojah *(upcoming — KYC)*, Paystack *(upcoming — virtual accounts & payouts)*
+- **Integrations:** Resend (transactional email), Dojah (KYC & liveness sandbox), Paystack (virtual accounts, banks & recipients sandbox)
 - **Testing:** Node built-in test runner (`node:test`)
 
 ## Project Progress
@@ -20,7 +20,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 1 — Database Schema & Migration Runner:** 17-table relational schema including double-entry ledger (`ledger_accounts`, `ledger_transactions`, `ledger_entries`), `salary_accounts`, `wallets`, `beneficiaries`, `split_rules`, `salary_payments`, `split_executions`, `split_execution_items`, `transfers`, `verification_tokens`, `kyc_submissions`, `notifications`, `notification_preferences`, and `audit_logs`, managed by an idempotent migration runner (`npm run migrate`).
 - [x] **Phase 2A — Authentication, Email Verification & Profile:** User registration, 6-digit hashed OTP email verification with brute-force lockout and resend cooldown, Bearer JWT login, forgot/reset password, profile setup (country + country-aware phone normalization), expected monthly salary day with month-end clamping, and backend authorization guards (`requireAuth`, `requireEmailVerified`, `requireKycApproved`, `requireAdmin`).
 - [x] **Phase 2B — Transactional Emails & Notifications:** Resend integration, all transactional email templates with HTML escaping and account masking, database-enforced event deduplication, optional notification preferences vs mandatory security notices, and in-app notification endpoints.
-- [ ] **Phase 2C — KYC Verification (Sandbox):** *(Paused — to be revisited)* Nigeria BVN/NIN verification, liveness check, and verification status tracking.
+- [x] **Phase 2C — KYC Verification (Dojah Sandbox):** Two-step resumable KYC flow with Nigeria BVN/NIN live verification (`GET /api/v1/kyc/bvn/full`, `GET /api/v1/kyc/nin`), international document submission, Dojah face liveness verification (`POST /api/v1/ml/liveness`), HMAC-SHA256 identity hashing & last-4 masking, duplicate approved ID protection, mandatory status email/in-app notifications, and audit logging.
 - [x] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries:** Paystack sandbox client (banks, account resolution, customer creation, Dedicated Virtual Accounts with Starter-account sandbox fallback, transfer recipients, webhook signature verification), idempotent salary account provisioning paired with double-entry ledger accounts, wallets CRUD with ledger-derived balances & non-empty archive protection, and beneficiaries CRUD with masked account numbers & Paystack recipient revalidation.
 - [ ] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine**
 - [ ] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API**
@@ -52,6 +52,11 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - `PATCH /api/notifications/read-all` — Mark all notifications as read
 - `GET /api/notifications/preferences` — Retrieve notification preferences
 - `PATCH /api/notifications/preferences` — Update optional notification preferences
+
+### KYC Verification (`/api/kyc`)
+- `GET /api/kyc/status` — Fetch current KYC status, country-specific requirements, latest masked submission, and next step
+- `POST /api/kyc/identity` — Verify Nigeria BVN or NIN via Dojah sandbox (or submit international ID details)
+- `POST /api/kyc/liveness` — Run Dojah face liveness verification (resumable & retryable without repeating identity submission)
 
 ### Salary Collection Account (`/api/salary-account`)
 - `GET /api/salary-account` — Fetch the user's dedicated salary account and authoritative ledger balance
@@ -103,10 +108,11 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
    ```bash
    npm test
    ```
-6. Optional — verify live Resend email delivery and Paystack sandbox connectivity:
+6. Optional — verify live Resend email delivery, Paystack sandbox, and Dojah KYC sandbox connectivity:
    ```bash
    npm run test:email -- your_email@example.com
    npm run test:paystack
+   npm run test:dojah
    ```
 
 ## Environment Variables
@@ -122,3 +128,4 @@ See [`server/.env.example`](server/.env.example) for the complete template.
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Bearer JWT signing secret and expiry |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Resend transactional email credentials |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_BASE_URL`, `PAYSTACK_DVA_BANK` | Paystack sandbox credentials and preferred DVA bank (`test-bank` in test mode) |
+| `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL` | Dojah KYC sandbox App ID, test Private Key, and sandbox base URL (`https://sandbox.dojah.io`) |

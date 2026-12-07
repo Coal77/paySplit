@@ -60,6 +60,15 @@ export function errorHandler(err, req, res, _next) {
         });
     }
 
+    // Express body size limit exceeded
+    if (err?.type === 'entity.too.large') {
+        return res.status(413).json({
+            status: 'error',
+            code: 'PAYLOAD_TOO_LARGE',
+            message: 'Request payload is too large.',
+        });
+    }
+
     if (process.env.NODE_ENV !== 'test') {
         console.error('Unhandled error:', err);
     }

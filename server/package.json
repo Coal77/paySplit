@@ -7,6 +7,7 @@
     "test": "node --test tests/*.test.js",
     "test:email": "node src/scripts/testEmail.js",
     "test:paystack": "node src/scripts/testPaystack.js",
+    "test:dojah": "node src/scripts/testDojah.js",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "migrate": "node src/db/migrate.js"

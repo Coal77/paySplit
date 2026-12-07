@@ -26,3 +26,9 @@ export const otpResendRateLimiter = createLimiter({
     max: 5,
     message: 'Too many verification code requests. Please wait before trying again.',
 });
+
+export const kycRateLimiter = createLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    message: 'Too many identity verification attempts. Please wait a few minutes and try again.',
+});

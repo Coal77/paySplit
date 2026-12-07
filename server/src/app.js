@@ -5,6 +5,7 @@ import pool from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import profileRoutes from './routes/profileRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import kycRoutes from './routes/kycRoutes.js';
 import salaryAccountRoutes from './routes/salaryAccountRoutes.js';
 import walletRoutes from './routes/walletRoutes.js';
 import bankRoutes from './routes/bankRoutes.js';
@@ -19,6 +20,8 @@ app.use(
         origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((o) => o.trim()) : '*',
     })
 );
+// Allow larger base64 selfie payloads on the KYC liveness endpoint while keeping a strict 1mb global limit.
+app.use('/api/kyc/liveness', express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', async (req, res) => {
@@ -43,6 +46,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/kyc', kycRoutes);
 app.use('/api/salary-account', salaryAccountRoutes);
 app.use('/api/wallets', walletRoutes);
 app.use('/api/banks', bankRoutes);
