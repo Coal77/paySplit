@@ -20,8 +20,8 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 1 — Database Schema & Migration Runner:** 17-table relational schema including double-entry ledger (`ledger_accounts`, `ledger_transactions`, `ledger_entries`), `salary_accounts`, `wallets`, `beneficiaries`, `split_rules`, `salary_payments`, `split_executions`, `split_execution_items`, `transfers`, `verification_tokens`, `kyc_submissions`, `notifications`, `notification_preferences`, and `audit_logs`, managed by an idempotent migration runner (`npm run migrate`).
 - [x] **Phase 2A — Authentication, Email Verification & Profile:** User registration, 6-digit hashed OTP email verification with brute-force lockout and resend cooldown, Bearer JWT login, forgot/reset password, profile setup (country + country-aware phone normalization), expected monthly salary day with month-end clamping, and backend authorization guards (`requireAuth`, `requireEmailVerified`, `requireKycApproved`, `requireAdmin`).
 - [x] **Phase 2B — Transactional Emails & Notifications:** Resend integration, all transactional email templates with HTML escaping and account masking, database-enforced event deduplication, optional notification preferences vs mandatory security notices, and in-app notification endpoints.
-- [ ] **Phase 2C — KYC Verification (Dojah Sandbox):** Nigeria BVN/NIN verification, liveness check, and verification status tracking.
-- [ ] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries**
+- [ ] **Phase 2C — KYC Verification (Sandbox):** *(Paused — to be revisited)* Nigeria BVN/NIN verification, liveness check, and verification status tracking.
+- [x] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries:** Paystack sandbox client (banks, account resolution, customer creation, Dedicated Virtual Accounts with Starter-account sandbox fallback, transfer recipients, webhook signature verification), idempotent salary account provisioning paired with double-entry ledger accounts, wallets CRUD with ledger-derived balances & non-empty archive protection, and beneficiaries CRUD with masked account numbers & Paystack recipient revalidation.
 - [ ] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine**
 - [ ] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API**
 - [ ] **Phase 6 — React + Vite Web Application**
@@ -53,6 +53,26 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - `GET /api/notifications/preferences` — Retrieve notification preferences
 - `PATCH /api/notifications/preferences` — Update optional notification preferences
 
+### Salary Collection Account (`/api/salary-account`)
+- `GET /api/salary-account` — Fetch the user's dedicated salary account and authoritative ledger balance
+- `POST /api/salary-account/provision` — Idempotently provision a Paystack-backed salary collection account + paired ledger account *(requires approved KYC)*
+
+### Wallets (`/api/wallets`)
+- `GET /api/wallets` — List active savings wallets with ledger balances, target progress, and linked split rules
+- `POST /api/wallets` — Create a wallet and its paired double-entry ledger account
+- `GET /api/wallets/:id` — View wallet detail, totals, target progress, linked rule, and recent activity
+- `PATCH /api/wallets/:id` — Update wallet details or optional savings target
+- `DELETE /api/wallets/:id` — Soft-archive an empty wallet (blocked if balance is non-zero or pending transactions exist)
+
+### Banks & Beneficiaries (`/api/banks`, `/api/beneficiaries`)
+- `GET /api/banks` — List supported Nigerian banks from Paystack (cached, filterable via `?search=`)
+- `POST /api/banks/resolve` — Resolve and verify a 10-digit NUBAN account number via Paystack
+- `GET /api/beneficiaries` — List active beneficiaries (account numbers masked by default)
+- `POST /api/beneficiaries` — Verify bank details, register a Paystack transfer recipient (`RCP_...`), and save beneficiary
+- `GET /api/beneficiaries/:id` — View beneficiary details, linked split rule, and recent transfers
+- `PATCH /api/beneficiaries/:id` — Update beneficiary details (revalidates with Paystack if bank/account changes)
+- `DELETE /api/beneficiaries/:id` — Soft-archive beneficiary while preserving transfer history
+
 ## Getting Started
 
 ### Prerequisites
@@ -83,9 +103,10 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
    ```bash
    npm test
    ```
-6. Optional — verify live Resend email delivery:
+6. Optional — verify live Resend email delivery and Paystack sandbox connectivity:
    ```bash
    npm run test:email -- your_email@example.com
+   npm run test:paystack
    ```
 
 ## Environment Variables
@@ -100,3 +121,4 @@ See [`server/.env.example`](server/.env.example) for the complete template.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection settings |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Bearer JWT signing secret and expiry |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Resend transactional email credentials |
+| `PAYSTACK_SECRET_KEY`, `PAYSTACK_BASE_URL`, `PAYSTACK_DVA_BANK` | Paystack sandbox credentials and preferred DVA bank (`test-bank` in test mode) |
