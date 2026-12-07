@@ -1,9 +1,15 @@
+import crypto from 'node:crypto';
 import pool from '../config/db.js';
 import { AppError } from '../utils/AppError.js';
 import {
     getLedgerAccountSummary,
     getWalletLedgerMetrics,
 } from '../utils/ledgerBalance.js';
+import {
+    generateLedgerReference,
+    getSalaryCollectionLedgerAccount,
+    postLedgerTransaction,
+} from './ledgerService.js';
 import { recordAuditLog } from './auditService.js';
 
 function computeTargetProgress(balanceKobo, targetAmountKobo) {
@@ -513,4 +519,133 @@ export async function archiveWallet({
     } finally {
         client.release();
     }
+}
+
+export async function moveWalletToSalary({
+    userId,
+    actorRole = 'user',
+    walletId,
+    amountKobo,
+    idempotencyKey = null,
+    ipAddress = null,
+}) {
+    const effectiveKey = idempotencyKey
+        ? `wallet_to_salary:${userId}:${walletId}:${idempotencyKey}`
+        : `wallet_to_salary:${userId}:${walletId}:${crypto.randomUUID()}`;
+
+    const client = await pool.connect();
+    let result;
+    try {
+        await client.query('BEGIN');
+
+        const { rows: walletRows } = await client.query(
+            `
+            SELECT
+                w.id,
+                w.name,
+                w.status,
+                la.id AS ledger_account_id,
+                la.currency
+            FROM wallets w
+            INNER JOIN ledger_accounts la
+                ON la.wallet_id = w.id
+                AND la.account_type = 'wallet'
+            WHERE w.id = $1
+                AND w.user_id = $2
+                AND w.status = 'active'
+            `,
+            [walletId, userId]
+        );
+
+        const wallet = walletRows[0];
+        if (!wallet) {
+            throw new AppError(404, 'WALLET_NOT_FOUND', 'Wallet not found.');
+        }
+
+        const salaryAccount = await getSalaryCollectionLedgerAccount(client, userId);
+        if (!salaryAccount || salaryAccount.salary_account_status !== 'active') {
+            throw new AppError(
+                400,
+                'SALARY_ACCOUNT_REQUIRED',
+                'An active dedicated salary collection account is required before moving funds back from a wallet.'
+            );
+        }
+
+        const { created, transaction } = await postLedgerTransaction(client, {
+            userId,
+            txType: 'wallet_to_salary',
+            status: 'completed',
+            amountKobo,
+            currency: wallet.currency || 'NGN',
+            description: `Moved funds from wallet "${wallet.name}" to salary collection account`,
+            idempotencyKey: effectiveKey,
+            reference: generateLedgerReference('PS-WS'),
+            metadata: {
+                walletId: wallet.id,
+                walletName: wallet.name,
+                salaryAccountId: salaryAccount.salary_account_id,
+                feeKobo: 0,
+            },
+            enforceDebitAccountId: wallet.ledger_account_id,
+            entries: [
+                {
+                    ledgerAccountId: wallet.ledger_account_id,
+                    direction: 'debit',
+                    amountKobo,
+                },
+                {
+                    ledgerAccountId: salaryAccount.ledger_account_id,
+                    direction: 'credit',
+                    amountKobo,
+                },
+            ],
+        });
+
+        if (created) {
+            await recordAuditLog(client, {
+                actorUserId: userId,
+                actorRole,
+                action: 'wallet.moved_to_salary',
+                targetType: 'wallet',
+                targetId: wallet.id,
+                ipAddress,
+                metadata: {
+                    amountKobo,
+                    transactionId: transaction.id,
+                    reference: transaction.reference,
+                },
+            });
+        }
+
+        const [walletBalance, salaryBalance] = await Promise.all([
+            getLedgerAccountSummary(client, wallet.ledger_account_id),
+            getLedgerAccountSummary(client, salaryAccount.ledger_account_id),
+        ]);
+
+        await client.query('COMMIT');
+
+        result = {
+            created,
+            transaction: {
+                id: transaction.id,
+                reference: transaction.reference,
+                txType: transaction.tx_type,
+                status: transaction.status,
+                amountKobo: Number(transaction.amount_kobo),
+                feeKobo: 0,
+                currency: transaction.currency,
+                description: transaction.description,
+                createdAt: transaction.created_at,
+            },
+            walletBalanceKobo: walletBalance.availableBalanceKobo,
+            salaryAccountBalanceKobo: salaryBalance.availableBalanceKobo,
+        };
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
+
+    return result;
 }

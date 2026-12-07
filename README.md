@@ -22,7 +22,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 2B — Transactional Emails & Notifications:** Resend integration, all transactional email templates with HTML escaping and account masking, database-enforced event deduplication, optional notification preferences vs mandatory security notices, and in-app notification endpoints.
 - [x] **Phase 2C — KYC Verification (Dojah Sandbox):** Two-step resumable KYC flow with Nigeria BVN/NIN live verification (`GET /api/v1/kyc/bvn/full`, `GET /api/v1/kyc/nin`), international document submission, Dojah face liveness verification (`POST /api/v1/ml/liveness`), HMAC-SHA256 identity hashing & last-4 masking, duplicate approved ID protection, mandatory status email/in-app notifications, and audit logging.
 - [x] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries:** Paystack sandbox client (banks, account resolution, customer creation, Dedicated Virtual Accounts with Starter-account sandbox fallback, transfer recipients, webhook signature verification), idempotent salary account provisioning paired with double-entry ledger accounts, wallets CRUD with ledger-derived balances & non-empty archive protection, and beneficiaries CRUD with masked account numbers & Paystack recipient revalidation.
-- [ ] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine**
+- [x] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine:** Authoritative zero-sum double-entry ledger service (`FOR UPDATE` balance locking, idempotency, offsetting reversals), idempotent Wallet-to-Salary returns, split rules CRUD (draft/active/paused/soft-delete, one rule per destination, priority 1–10 with tie-breaker), priority-ordered automatic & manual (`Run Now`) split execution with BigInt floor percentage math from original salary and insufficient-funds skipping, Paystack transfer initiation/reconciliation/safe retry, and HMAC-SHA512 signed Paystack webhooks (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`).
 - [ ] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API**
 - [ ] **Phase 6 — React + Vite Web Application**
 - [ ] **Phase 7 — Production Deployment & Final Packaging**
@@ -67,6 +67,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - `POST /api/wallets` — Create a wallet and its paired double-entry ledger account
 - `GET /api/wallets/:id` — View wallet detail, totals, target progress, linked rule, and recent activity
 - `PATCH /api/wallets/:id` — Update wallet details or optional savings target
+- `POST /api/wallets/:id/move-to-salary` — Idempotently move available wallet funds back to the dedicated salary collection account *(requires approved KYC)*
 - `DELETE /api/wallets/:id` — Soft-archive an empty wallet (blocked if balance is non-zero or pending transactions exist)
 
 ### Banks & Beneficiaries (`/api/banks`, `/api/beneficiaries`)
@@ -77,6 +78,25 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - `GET /api/beneficiaries/:id` — View beneficiary details, linked split rule, and recent transfers
 - `PATCH /api/beneficiaries/:id` — Update beneficiary details (revalidates with Paystack if bank/account changes)
 - `DELETE /api/beneficiaries/:id` — Soft-archive beneficiary while preserving transfer history
+
+### Split Rules (`/api/split-rules`)
+- `GET /api/split-rules` — List split rules in execution order (`priority ASC, created_at ASC`, filterable by `?status=all|active|paused|draft`)
+- `POST /api/split-rules` — Create a fixed or percentage split rule (one per destination; unverified users may save drafts)
+- `GET /api/split-rules/:id` — View rule configuration and historical execution items
+- `PATCH /api/split-rules/:id` — Reconfigure rule name, method, value, priority, or status
+- `POST /api/split-rules/:id/activate` — Activate a draft rule *(requires approved KYC)*
+- `POST /api/split-rules/:id/pause` — Pause an active rule
+- `POST /api/split-rules/:id/resume` — Resume a paused rule *(requires approved KYC)*
+- `DELETE /api/split-rules/:id` — Soft-delete rule while preserving execution history
+
+### Split Execution, History & Webhooks (`/api/splits`, `/api/webhooks`)
+- `GET /api/splits/preview` — Non-mutating preview of `Run Now` allocations against current available salary balance
+- `POST /api/splits/run` — Execute manual `Run Now` split idempotently *(requires approved KYC)*
+- `GET /api/splits` — List past automatic and manual split executions
+- `GET /api/splits/:id` — View full execution breakdown, per-rule items, skip reasons, and transfer statuses
+- `POST /api/splits/transfers/:transferId/reconcile` — Reconcile an open or uncertain external transfer with Paystack
+- `POST /api/splits/transfers/:transferId/retry` — Safely retry a confirmed failed transfer (blocked until uncertain transfers are reconciled)
+- `POST /api/webhooks/paystack` — HMAC-SHA512 verified Paystack webhook handler (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`)
 
 ## Getting Started
 

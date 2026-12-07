@@ -284,6 +284,70 @@ export async function createTransferRecipient({
     };
 }
 
+export function normalizePaystackTransferStatus(rawStatus) {
+    const status = String(rawStatus || '').trim().toLowerCase();
+    if (status === 'success' || status === 'successful') {
+        return 'successful';
+    }
+    if (status === 'failed' || status === 'abandoned') {
+        return 'failed';
+    }
+    if (status === 'reversed') {
+        return 'reversed';
+    }
+    if (status === 'pending' || status === 'otp' || status === 'queued' || status === 'received') {
+        return 'processing';
+    }
+    return 'uncertain';
+}
+
+export async function initiateTransfer({
+    amountKobo,
+    recipientCode,
+    reference,
+    reason = 'PaySplit salary disbursement',
+    currency = 'NGN',
+}) {
+    const payload = await paystackRequest('POST', '/transfer', {
+        body: {
+            source: 'balance',
+            amount: amountKobo,
+            recipient: recipientCode,
+            reference,
+            reason,
+            currency,
+        },
+    });
+
+    const data = payload.data || {};
+    return {
+        provider: 'paystack',
+        transferCode: data.transfer_code ? String(data.transfer_code) : null,
+        reference: String(data.reference || reference),
+        status: normalizePaystackTransferStatus(data.status),
+        rawStatus: data.status ? String(data.status) : null,
+        amountKobo: Number(data.amount ?? amountKobo),
+        currency: String(data.currency || currency),
+        raw: data,
+    };
+}
+
+export async function verifyTransfer(reference) {
+    const payload = await paystackRequest('GET', `/transfer/verify/${encodeURIComponent(reference)}`);
+    const data = payload.data || {};
+
+    return {
+        provider: 'paystack',
+        transferCode: data.transfer_code ? String(data.transfer_code) : null,
+        reference: String(data.reference || reference),
+        status: normalizePaystackTransferStatus(data.status),
+        rawStatus: data.status ? String(data.status) : null,
+        amountKobo: data.amount !== undefined ? Number(data.amount) : null,
+        failureReason: data.failures || data.gateway_response || null,
+        raw: data,
+    };
+}
+
 export function verifyPaystackWebhookSignature(rawBody, signatureHeader) {
     const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim();
     if (!secretKey || !signatureHeader || !rawBody) {

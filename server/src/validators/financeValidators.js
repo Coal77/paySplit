@@ -74,6 +74,16 @@ export const updateWalletSchema = z
         message: 'Provide at least one field to update.',
     });
 
+export const moveWalletToSalarySchema = z.object({
+    amountKobo: positiveKoboSchema,
+    idempotencyKey: z
+        .string()
+        .trim()
+        .min(6, 'Idempotency key must be at least 6 characters.')
+        .max(120, 'Idempotency key is too long.')
+        .optional(),
+});
+
 const bankCodeSchema = z
     .string()
     .trim()

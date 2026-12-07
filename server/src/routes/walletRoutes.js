@@ -1,8 +1,13 @@
 import { Router } from 'express';
-import { requireAuth, requireEmailVerified } from '../middleware/auth.js';
+import {
+    requireAuth,
+    requireEmailVerified,
+    requireKycApproved,
+} from '../middleware/auth.js';
 import {
     createWalletSchema,
     updateWalletSchema,
+    moveWalletToSalarySchema,
     WALLET_CATEGORIES,
 } from '../validators/financeValidators.js';
 import {
@@ -11,6 +16,7 @@ import {
     getWalletDetail,
     updateWallet,
     archiveWallet,
+    moveWalletToSalary,
 } from '../services/walletService.js';
 
 const router = Router();
@@ -72,6 +78,27 @@ router.patch('/:id', async (req, res) => {
         status: 'success',
         message: 'Wallet updated successfully.',
         data: { wallet },
+    });
+});
+
+router.post('/:id/move-to-salary', requireKycApproved, async (req, res) => {
+    const data = moveWalletToSalarySchema.parse(req.body || {});
+    const headerKey = req.get('Idempotency-Key')?.trim() || null;
+    const result = await moveWalletToSalary({
+        userId: req.user.id,
+        actorRole: req.user.role,
+        walletId: req.params.id,
+        amountKobo: data.amountKobo,
+        idempotencyKey: data.idempotencyKey || headerKey,
+        ipAddress: req.ip,
+    });
+
+    res.status(result.created ? 201 : 200).json({
+        status: 'success',
+        message: result.created
+            ? 'Funds moved from wallet back to your salary account.'
+            : 'Transfer request was already processed.',
+        data: result,
     });
 });
 
