@@ -102,21 +102,25 @@ export function KycPage() {
         }
     }
 
+    useEffect(() => {
+        if (cameraActive && videoRef.current && streamRef.current) {
+            videoRef.current.srcObject = streamRef.current;
+            videoRef.current.play().catch(() => {});
+        }
+    }, [cameraActive]);
+
     async function startCamera() {
         setError('');
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: 640, height: 480 },
+                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
             });
             streamRef.current = stream;
             setCameraActive(true);
-            setTimeout(() => {
-                if (videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                }
-            }, 50);
         } catch {
-            setError('Camera permission denied or unavailable. You can upload a clear selfie image below instead.');
+            setError(
+                'Camera permission denied or unavailable. You can upload a clear selfie image instead.'
+            );
         }
     }
 
@@ -128,30 +132,70 @@ export function KycPage() {
         setCameraActive(false);
     }
 
-    function capturePhoto() {
+    function captureFrameFromVideo() {
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) return null;
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth || 640;
         canvas.height = video.videoHeight || 480;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        setSelfieDataUri(canvas.toDataURL('image/jpeg', 0.82));
+        return canvas.toDataURL('image/jpeg', 0.85);
+    }
+
+    function capturePhoto() {
+        const dataUri = captureFrameFromVideo();
+        if (!dataUri) {
+            setError('Webcam stream is not ready yet. Wait a moment and try again.');
+            return;
+        }
+        setSelfieDataUri(dataUri);
         stopCamera();
     }
 
     function handleFileUpload(e) {
         const file = e.target.files?.[0];
         if (!file) return;
+        setError('');
         const reader = new FileReader();
-        reader.onload = () => setSelfieDataUri(String(reader.result || ''));
+        reader.onload = () => {
+            const rawResult = String(reader.result || '');
+            // Compress & normalize uploaded photos to JPEG <= 1024px so large phone photos always fit under 4MB.
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 1024;
+                const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.width * scale));
+                canvas.height = Math.max(1, Math.round(img.height * scale));
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                setSelfieDataUri(canvas.toDataURL('image/jpeg', 0.85));
+                stopCamera();
+            };
+            img.onerror = () => {
+                // Fallback to raw data URI if browser can't decode into canvas
+                setSelfieDataUri(rawResult);
+                stopCamera();
+            };
+            img.src = rawResult;
+        };
         reader.readAsDataURL(file);
+        e.target.value = '';
     }
 
     async function handleLivenessSubmit(e) {
         e.preventDefault();
-        if (!selfieDataUri) {
-            setError('Capture or upload a selfie first.');
+        let imageToSubmit = selfieDataUri;
+        if (!imageToSubmit && cameraActive) {
+            imageToSubmit = captureFrameFromVideo();
+            if (imageToSubmit) {
+                setSelfieDataUri(imageToSubmit);
+                stopCamera();
+            }
+        }
+        if (!imageToSubmit) {
+            setError('Open your webcam or upload a selfie image first.');
             return;
         }
         setError('');
@@ -160,7 +204,7 @@ export function KycPage() {
         try {
             const res = await apiFetch('/kyc/liveness', {
                 method: 'POST',
-                body: { image: selfieDataUri },
+                body: { image: imageToSubmit },
             });
             setSuccess(res.message || 'Liveness verification succeeded!');
             setSelfieDataUri('');
@@ -472,11 +516,20 @@ export function KycPage() {
                             <button
                                 type="submit"
                                 className="btn btn-brand"
-                                disabled={submittingLiveness || !selfieDataUri}
+                                disabled={submittingLiveness || (!selfieDataUri && !cameraActive)}
                             >
                                 <RefreshCw size={15} />
-                                {submittingLiveness ? 'Checking liveness...' : 'Submit Liveness Check'}
+                                {submittingLiveness
+                                    ? 'Checking liveness...'
+                                    : cameraActive && !selfieDataUri
+                                      ? 'Capture & Submit Liveness'
+                                      : 'Submit Liveness Check'}
                             </button>
+                            {!selfieDataUri && !cameraActive && (
+                                <span className="muted" style={{ fontSize: 12.5 }}>
+                                    Open webcam or upload a selfie to enable submission.
+                                </span>
+                            )}
                         </div>
                     </form>
                 </div>
