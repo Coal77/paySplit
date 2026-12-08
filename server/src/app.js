@@ -13,6 +13,9 @@ import beneficiaryRoutes from './routes/beneficiaryRoutes.js';
 import splitRuleRoutes from './routes/splitRuleRoutes.js';
 import splitRoutes from './routes/splitRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
+import transactionRoutes from './routes/transactionRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -59,6 +62,9 @@ app.use('/api/beneficiaries', beneficiaryRoutes);
 app.use('/api/split-rules', splitRuleRoutes);
 app.use('/api/splits', splitRoutes);
 app.use('/api/webhooks', webhookRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/transactions', transactionRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

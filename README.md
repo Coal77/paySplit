@@ -23,7 +23,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 2C — KYC Verification (Dojah Sandbox):** Two-step resumable KYC flow with Nigeria BVN/NIN live verification (`GET /api/v1/kyc/bvn/full`, `GET /api/v1/kyc/nin`), international document submission, Dojah face liveness verification (`POST /api/v1/ml/liveness`), HMAC-SHA256 identity hashing & last-4 masking, duplicate approved ID protection, mandatory status email/in-app notifications, and audit logging.
 - [x] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries:** Paystack sandbox client (banks, account resolution, customer creation, Dedicated Virtual Accounts with Starter-account sandbox fallback, transfer recipients, webhook signature verification), idempotent salary account provisioning paired with double-entry ledger accounts, wallets CRUD with ledger-derived balances & non-empty archive protection, and beneficiaries CRUD with masked account numbers & Paystack recipient revalidation.
 - [x] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine:** Authoritative zero-sum double-entry ledger service (`FOR UPDATE` balance locking, idempotency, offsetting reversals), idempotent Wallet-to-Salary returns, split rules CRUD (draft/active/paused/soft-delete, one rule per destination, priority 1–10 with tie-breaker), priority-ordered automatic & manual (`Run Now`) split execution with BigInt floor percentage math from original salary and insufficient-funds skipping, Paystack transfer initiation/reconciliation/safe retry, and HMAC-SHA512 signed Paystack webhooks (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`).
-- [ ] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API**
+- [x] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API:** Ledger-derived customer dashboard (`/api/dashboard`), searchable/filterable transaction history (`/api/transactions`), JSON & PDF receipts (`pdfkit`), reconciled CSV & PDF statements with formula-injection protection, and RBAC-protected Admin API (`/api/admin/*`) including platform metrics, user eligibility inspection, KYC review, admin-initiated sandbox salary pay-ins sharing the live split engine, audit logs, and an idempotent admin seed script (`npm run seed:admin`).
 - [ ] **Phase 6 — React + Vite Web Application**
 - [ ] **Phase 7 — Production Deployment & Final Packaging**
 
@@ -98,6 +98,23 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - `POST /api/splits/transfers/:transferId/retry` — Safely retry a confirmed failed transfer (blocked until uncertain transfers are reconciled)
 - `POST /api/webhooks/paystack` — HMAC-SHA512 verified Paystack webhook handler (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`)
 
+### Dashboard & Transactions (`/api/dashboard`, `/api/transactions`)
+- `GET /api/dashboard` — Authoritative period-filtered dashboard summary, onboarding prompts, expected salary schedule, wallets, recent splits, recent transactions, and `Run Now` eligibility
+- `GET /api/transactions` — Searchable and filterable central transaction history (`txType`, `status`, `walletId`, `beneficiaryId`, `from`, `to`, `search`)
+- `GET /api/transactions/:id` — Full transaction detail with double-entry ledger legs and next-step guidance
+- `GET /api/transactions/:id/receipt` — Downloadable receipt for completed transactions (`?format=json|pdf`)
+- `GET /api/transactions/statement` — Reconciled account statement download (`?format=csv|pdf`)
+
+### Admin API (`/api/admin` — *requires `admin` role*)
+- `GET /api/admin/overview` — Platform user counts, verification breakdown, confirmed salary volume (live vs sandbox test), and recent admin pay-in runs
+- `GET /api/admin/users` — Searchable/filterable user list with pay-in eligibility status and reasons
+- `GET /api/admin/users/:id` — Detailed user inspection (profile, masked KYC, salary account, wallets, masked beneficiaries, split rules, salary history, split executions)
+- `PATCH /api/admin/users/:id/kyc` — Approve or reject a pending KYC submission with audit logging and mandatory email notification
+- `GET /api/admin/salary-transactions` & `GET /api/admin/salary-transactions/:id` — Platform-wide salary payment log and split breakdown inspection
+- `GET /api/admin/salary-payins` & `POST /api/admin/salary-payins` — List and initiate idempotent sandbox salary pay-ins for eligible users (executes the live split engine)
+- `GET /api/admin/audit-logs` — Filterable immutable audit log feed
+- `GET /api/admin/profile`, `PATCH /api/admin/profile`, `POST /api/admin/change-password` — Admin profile and password management
+
 ## Getting Started
 
 ### Prerequisites
@@ -128,8 +145,9 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
    ```bash
    npm test
    ```
-6. Optional — verify live Resend email delivery, Paystack sandbox, and Dojah KYC sandbox connectivity:
+6. Optional — seed an admin user and verify live Resend email, Paystack sandbox, and Dojah KYC sandbox connectivity:
    ```bash
+   npm run seed:admin -- admin@paysplit.app AdminPass123!
    npm run test:email -- your_email@example.com
    npm run test:paystack
    npm run test:dojah
