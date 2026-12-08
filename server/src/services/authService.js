@@ -25,6 +25,13 @@ const RESEND_COOLDOWN_SECONDS = Number(process.env.OTP_RESEND_COOLDOWN_SECONDS |
 const DUMMY_PASSWORD_HASH =
     '$2b$12$C6UzMDM.H6dfI/f/IKxGhu6pZ8V0y.8tU9h1w2V6f1W5Z5y5q5q5q';
 
+function allowSandboxCodePreview() {
+    return (
+        process.env.NODE_ENV === 'development' ||
+        process.env.EMAIL_SANDBOX_FALLBACK_PREVIEW === 'true'
+    );
+}
+
 async function issueVerificationToken(client, { userId, tokenType }) {
     // Invalidate any previously issued unused codes of the same type.
     await client.query(
@@ -188,9 +195,14 @@ export async function registerUser({ firstName, lastName, email, password, ipAdd
         console.error('Registration verification email failed to send:', emailErr.message);
     }
 
+    const showSandboxCode =
+        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
+        allowSandboxCodePreview();
+
     return {
         user: serializeUser(createdUser),
         emailDelivery: emailDelivery.provider,
+        ...(showSandboxCode ? { sandboxVerificationCode: verificationCode } : {}),
     };
 }
 
@@ -329,14 +341,32 @@ export async function resendVerificationCode({ email }) {
         client.release();
     }
 
-    await sendVerificationCodeEmail({
-        to: userRow.email,
-        firstName: userRow.first_name,
-        code,
-        expiresMinutes: OTP_EXPIRY_MINUTES,
-    });
+    let emailDelivery = { delivered: false, provider: 'console' };
+    try {
+        emailDelivery = await sendVerificationCodeEmail({
+            to: userRow.email,
+            firstName: userRow.first_name,
+            code,
+            expiresMinutes: OTP_EXPIRY_MINUTES,
+        });
+    } catch (emailErr) {
+        console.error('Resend verification email failed to send:', emailErr.message);
+        throw new AppError(
+            502,
+            'EMAIL_DELIVERY_FAILED',
+            'Unable to deliver the verification email right now. Please try again shortly.'
+        );
+    }
 
-    return { sent: true };
+    const showSandboxCode =
+        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
+        allowSandboxCodePreview();
+
+    return {
+        sent: true,
+        emailDelivery: emailDelivery.provider,
+        ...(showSandboxCode ? { sandboxVerificationCode: code } : {}),
+    };
 }
 
 export async function loginUser({ email, password, ipAddress }) {
@@ -426,14 +456,32 @@ export async function requestPasswordReset({ email, ipAddress }) {
         client.release();
     }
 
-    await sendPasswordResetEmail({
-        to: userRow.email,
-        firstName: userRow.first_name,
-        code,
-        expiresMinutes: OTP_EXPIRY_MINUTES,
-    });
+    let emailDelivery = { delivered: false, provider: 'console' };
+    try {
+        emailDelivery = await sendPasswordResetEmail({
+            to: userRow.email,
+            firstName: userRow.first_name,
+            code,
+            expiresMinutes: OTP_EXPIRY_MINUTES,
+        });
+    } catch (emailErr) {
+        console.error('Password reset email failed to send:', emailErr.message);
+        throw new AppError(
+            502,
+            'EMAIL_DELIVERY_FAILED',
+            'Unable to deliver the password reset email right now. Please try again shortly.'
+        );
+    }
 
-    return { sent: true };
+    const showSandboxCode =
+        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
+        allowSandboxCodePreview();
+
+    return {
+        sent: true,
+        emailDelivery: emailDelivery.provider,
+        ...(showSandboxCode ? { sandboxResetCode: code } : {}),
+    };
 }
 
 export async function resetPassword({ email, code, newPassword, ipAddress }) {

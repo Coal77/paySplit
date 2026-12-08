@@ -14,6 +14,7 @@ export function ForgotPasswordPage() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [info, setInfo] = useState('');
+    const [sandboxCode, setSandboxCode] = useState('');
 
     async function handleRequestCode(e) {
         e.preventDefault();
@@ -25,7 +26,13 @@ export function ForgotPasswordPage() {
                 body: { email },
                 token: null,
             });
-            setInfo(res.message || 'If that account exists, a 6-digit reset code was sent.');
+            const nextSandboxCode = res.data?.sandboxResetCode || '';
+            setSandboxCode(nextSandboxCode);
+            setInfo(
+                nextSandboxCode
+                    ? 'Resend sandbox restricts external recipients without a verified domain. Use the sandbox reset code below.'
+                    : res.message || 'If that account exists, a 6-digit reset code was sent.'
+            );
             setStep('reset');
         } catch (err) {
             setError(err.message || 'Could not initiate password reset.');
@@ -97,6 +104,11 @@ export function ForgotPasswordPage() {
             ) : (
                 <form className="form-stack" onSubmit={handleReset}>
                     {info && <AlertBanner tone="info">{info}</AlertBanner>}
+                    {sandboxCode && (
+                        <AlertBanner tone="info" title="Sandbox Reset Code">
+                            Your 6-digit reset code is <strong className="mono">{sandboxCode}</strong>
+                        </AlertBanner>
+                    )}
                     {error && <AlertBanner tone="danger">{error}</AlertBanner>}
                     <div className="field">
                         <label htmlFor="reset-code">6-digit reset code</label>

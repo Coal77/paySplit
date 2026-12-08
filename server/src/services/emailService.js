@@ -77,6 +77,23 @@ export async function sendEmail({ to, subject, html, text }) {
 
     if (!response.ok) {
         const body = await response.text().catch(() => '');
+        const isSandboxDomainRestriction =
+            response.status === 403 &&
+            /only send testing emails|verify a domain/i.test(body);
+
+        if (isSandboxDomainRestriction) {
+            if (process.env.NODE_ENV !== 'test') {
+                console.warn(
+                    `[email:resend-sandbox] Resend test-domain restriction for ${to}. Logging email locally:\nSubject: ${subject}\n${text}`
+                );
+            }
+            return {
+                delivered: false,
+                provider: 'resend_sandbox_fallback',
+                sandboxRestricted: true,
+            };
+        }
+
         console.error(`Resend email delivery failed (${response.status}):`, body);
         throw new Error(`Email provider error (${response.status}): ${body}`);
     }

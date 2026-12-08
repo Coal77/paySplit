@@ -31,15 +31,19 @@ export function RegisterPage() {
 
         setSubmitting(true);
         try {
-            await apiFetch('/auth/register', {
+            const res = await apiFetch('/auth/register', {
                 method: 'POST',
                 body: form,
                 token: null,
             });
+            const sandboxCode = res.data?.sandboxVerificationCode || '';
             navigate('/verify-email', {
                 state: {
                     email: form.email,
-                    message: 'Account created! Enter the 6-digit code sent to your email.',
+                    sandboxCode,
+                    message: sandboxCode
+                        ? 'Account created! Resend sandbox restricts email delivery to your Resend owner address — use the sandbox verification code shown below.'
+                        : 'Account created! Enter the 6-digit code sent to your email.',
                 },
             });
         } catch (err) {
