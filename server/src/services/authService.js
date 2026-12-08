@@ -26,8 +26,9 @@ const DUMMY_PASSWORD_HASH =
     '$2b$12$C6UzMDM.H6dfI/f/IKxGhu6pZ8V0y.8tU9h1w2V6f1W5Z5y5q5q5q';
 
 function allowSandboxCodePreview() {
+    const env = (process.env.NODE_ENV || 'development').trim().toLowerCase();
     return (
-        process.env.NODE_ENV === 'development' ||
+        env === 'development' ||
         process.env.EMAIL_SANDBOX_FALLBACK_PREVIEW === 'true'
     );
 }
