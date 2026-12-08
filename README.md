@@ -8,7 +8,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 
 ## Tech Stack
 
-- **Frontend:** React + Vite *(upcoming)*
+- **Frontend:** React + Vite (`react-router-dom`, `lucide-react`)
 - **Backend:** Node.js + Express 5 (`ESM`)
 - **Database:** PostgreSQL (`pg` driver, append-only SQL migrations)
 - **Validation & Security:** Zod, `bcryptjs`, JWT Bearer auth, Helmet, `express-rate-limit`
@@ -24,7 +24,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 3 — Payment Sandbox, Salary Collection Account, Wallets & Beneficiaries:** Paystack sandbox client (banks, account resolution, customer creation, Dedicated Virtual Accounts with Starter-account sandbox fallback, transfer recipients, webhook signature verification), idempotent salary account provisioning paired with double-entry ledger accounts, wallets CRUD with ledger-derived balances & non-empty archive protection, and beneficiaries CRUD with masked account numbers & Paystack recipient revalidation.
 - [x] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine:** Authoritative zero-sum double-entry ledger service (`FOR UPDATE` balance locking, idempotency, offsetting reversals), idempotent Wallet-to-Salary returns, split rules CRUD (draft/active/paused/soft-delete, one rule per destination, priority 1–10 with tie-breaker), priority-ordered automatic & manual (`Run Now`) split execution with BigInt floor percentage math from original salary and insufficient-funds skipping, Paystack transfer initiation/reconciliation/safe retry, and HMAC-SHA512 signed Paystack webhooks (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`).
 - [x] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API:** Ledger-derived customer dashboard (`/api/dashboard`), searchable/filterable transaction history (`/api/transactions`), JSON & PDF receipts (`pdfkit`), reconciled CSV & PDF statements with formula-injection protection, and RBAC-protected Admin API (`/api/admin/*`) including platform metrics, user eligibility inspection, KYC review, admin-initiated sandbox salary pay-ins sharing the live split engine, audit logs, and an idempotent admin seed script (`npm run seed:admin`).
-- [ ] **Phase 6 — React + Vite Web Application**
+- [x] **Phase 6 — React + Vite Web Application:** Full responsive customer web app and separate Admin Console built on the PaySplit Figma palette (`#FAF9F6`, `#121212`, `#33A7F5`), covering Auth (register, 6-digit OTP verify, login, forgot/reset password), Dashboard with copyable salary account & `Run Now` preview modal, 3-step resumable Dojah KYC with live webcam capture + image upload, Wallets CRUD + Move to Salary Account, Beneficiaries CRUD with live Paystack NUBAN lookup, Split Rule builder + Split History breakdown with transfer reconcile/retry, searchable Transactions with PDF receipts and CSV/PDF statement downloads, Settings & Notification Preferences, and the RBAC-protected Admin Console with Sandbox Salary Pay-In testing.
 - [ ] **Phase 7 — Production Deployment & Final Packaging**
 
 ## Implemented API Endpoints
@@ -151,6 +151,22 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
    npm run test:email -- your_email@example.com
    npm run test:paystack
    npm run test:dojah
+   ```
+
+### Frontend Setup
+
+1. Navigate to the frontend directory and install dependencies:
+   ```bash
+   cd client
+   npm install
+   ```
+2. Start the Vite development server (proxies `/api` to `http://localhost:5000` automatically):
+   ```bash
+   npm run dev
+   ```
+3. Build for production:
+   ```bash
+   npm run build
    ```
 
 ## Environment Variables
