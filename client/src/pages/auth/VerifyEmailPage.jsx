@@ -12,7 +12,6 @@ export function VerifyEmailPage() {
 
     const [email, setEmail] = useState(location.state?.email || '');
     const [code, setCode] = useState('');
-    const [sandboxCode, setSandboxCode] = useState(location.state?.sandboxCode || '');
     const [submitting, setSubmitting] = useState(false);
     const [resending, setResending] = useState(false);
     const [error, setError] = useState('');
@@ -52,13 +51,7 @@ export function VerifyEmailPage() {
                 body: { email },
                 token: null,
             });
-            const nextSandboxCode = res.data?.sandboxVerificationCode || '';
-            setSandboxCode(nextSandboxCode);
-            setInfo(
-                nextSandboxCode
-                    ? 'Resend sandbox restricts external recipients without a verified domain. Use the sandbox code below.'
-                    : res.message || 'A fresh 6-digit verification code has been sent.'
-            );
+            setInfo(res.message || 'A fresh 6-digit verification code has been sent.');
         } catch (err) {
             setError(err.message || 'Unable to resend verification code right now.');
         } finally {
@@ -73,11 +66,6 @@ export function VerifyEmailPage() {
         >
             <form className="form-stack" onSubmit={handleVerify}>
                 {info && <AlertBanner tone="success">{info}</AlertBanner>}
-                {sandboxCode && (
-                    <AlertBanner tone="info" title="Sandbox Verification Code">
-                        Your 6-digit code is <strong className="mono">{sandboxCode}</strong>
-                    </AlertBanner>
-                )}
                 {error && <AlertBanner tone="danger">{error}</AlertBanner>}
 
                 <div className="field">

@@ -25,14 +25,6 @@ const RESEND_COOLDOWN_SECONDS = Number(process.env.OTP_RESEND_COOLDOWN_SECONDS |
 const DUMMY_PASSWORD_HASH =
     '$2b$12$C6UzMDM.H6dfI/f/IKxGhu6pZ8V0y.8tU9h1w2V6f1W5Z5y5q5q5q';
 
-function allowSandboxCodePreview() {
-    const env = (process.env.NODE_ENV || 'development').trim().toLowerCase();
-    return (
-        env === 'development' ||
-        process.env.EMAIL_SANDBOX_FALLBACK_PREVIEW === 'true'
-    );
-}
-
 async function issueVerificationToken(client, { userId, tokenType }) {
     // Invalidate any previously issued unused codes of the same type.
     await client.query(
@@ -196,14 +188,9 @@ export async function registerUser({ firstName, lastName, email, password, ipAdd
         console.error('Registration verification email failed to send:', emailErr.message);
     }
 
-    const showSandboxCode =
-        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
-        allowSandboxCodePreview();
-
     return {
         user: serializeUser(createdUser),
         emailDelivery: emailDelivery.provider,
-        ...(showSandboxCode ? { sandboxVerificationCode: verificationCode } : {}),
     };
 }
 
@@ -359,14 +346,9 @@ export async function resendVerificationCode({ email }) {
         );
     }
 
-    const showSandboxCode =
-        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
-        allowSandboxCodePreview();
-
     return {
-        sent: true,
+        sent: Boolean(emailDelivery?.delivered),
         emailDelivery: emailDelivery.provider,
-        ...(showSandboxCode ? { sandboxVerificationCode: code } : {}),
     };
 }
 
@@ -474,14 +456,9 @@ export async function requestPasswordReset({ email, ipAddress }) {
         );
     }
 
-    const showSandboxCode =
-        Boolean(emailDelivery?.sandboxRestricted || emailDelivery?.provider === 'console') &&
-        allowSandboxCodePreview();
-
     return {
-        sent: true,
+        sent: Boolean(emailDelivery?.delivered),
         emailDelivery: emailDelivery.provider,
-        ...(showSandboxCode ? { sandboxResetCode: code } : {}),
     };
 }
 

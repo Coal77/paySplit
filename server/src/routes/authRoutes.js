@@ -59,14 +59,11 @@ router.post('/verify-email', authRateLimiter, async (req, res) => {
 
 router.post('/resend-verification', otpResendRateLimiter, async (req, res) => {
     const data = resendVerificationSchema.parse(req.body);
-    const result = await resendVerificationCode({ email: data.email });
+    await resendVerificationCode({ email: data.email });
 
     res.status(200).json({
         status: 'success',
         message: 'If an unverified account exists for that email, a new verification code has been sent.',
-        ...(result.sandboxVerificationCode
-            ? { data: { sandboxVerificationCode: result.sandboxVerificationCode } }
-            : {}),
     });
 });
 
@@ -87,7 +84,7 @@ router.post('/login', authRateLimiter, async (req, res) => {
 
 router.post('/forgot-password', otpResendRateLimiter, async (req, res) => {
     const data = forgotPasswordSchema.parse(req.body);
-    const result = await requestPasswordReset({
+    await requestPasswordReset({
         email: data.email,
         ipAddress: req.ip,
     });
@@ -95,9 +92,6 @@ router.post('/forgot-password', otpResendRateLimiter, async (req, res) => {
     res.status(200).json({
         status: 'success',
         message: 'If an account exists for that email, a password reset code has been sent.',
-        ...(result.sandboxResetCode
-            ? { data: { sandboxResetCode: result.sandboxResetCode } }
-            : {}),
     });
 });
 
