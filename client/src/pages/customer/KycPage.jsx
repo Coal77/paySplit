@@ -217,6 +217,11 @@ export function KycPage() {
                         Latest Submission: <strong>{sub.idType.toUpperCase()}</strong> ({sub.maskedId})
                         {' · '}Identity: <strong>{sub.identityStatus}</strong>
                         {' · '}Liveness: <strong>{sub.livenessStatus}</strong>
+                        {sub.failureReason && (
+                            <div style={{ marginTop: 4 }}>
+                                <strong>Failure reason:</strong> {sub.failureReason}
+                            </div>
+                        )}
                     </div>
                 )}
             </AlertBanner>
