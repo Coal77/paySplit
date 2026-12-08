@@ -314,7 +314,22 @@ export function AdminConsolePage() {
                             {user?.firstName} {user?.lastName} · {user?.email}
                         </span>
                     </div>
-                    <span className="badge badge-info">Admin RBAC Active</span>
+                    <div className="row">
+                        {overview?.environment && (
+                            <span
+                                className={`badge ${
+                                    overview.environment.paymentMode === 'live'
+                                        ? 'badge-danger'
+                                        : 'badge-warning'
+                                }`}
+                            >
+                                {overview.environment.paymentMode === 'live'
+                                    ? 'Live Payment Mode'
+                                    : 'Sandbox Mode'}
+                            </span>
+                        )}
+                        <span className="badge badge-info">Admin RBAC Active</span>
+                    </div>
                 </header>
 
                 <main className="page-content">
@@ -547,7 +562,12 @@ export function AdminConsolePage() {
                                     <h3 style={{ fontSize: 17, marginBottom: 14 }}>
                                         Initiate Salary Pay-In
                                     </h3>
-                                    {eligibleUsers.length === 0 ? (
+                                    {overview?.environment?.adminTestPayInEnabled === false ? (
+                                        <AlertBanner tone="danger">
+                                            Admin test salary pay-ins are disabled because live
+                                            Paystack credentials are active on this server.
+                                        </AlertBanner>
+                                    ) : eligibleUsers.length === 0 ? (
                                         <AlertBanner tone="warning">
                                             No eligible users yet. A user must have verified email,
                                             approved KYC, and a provisioned salary collection

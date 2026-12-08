@@ -409,6 +409,25 @@ describe('Phase 5 — Dashboard, Transactions, Receipts, Statements & Admin API'
         assert.equal(salDetailRes.body.data.splitExecution.items.length, 2);
         assert.equal(payInsListRes.status, 200);
         assert.equal(payInsListRes.body.data.payins.length, 1);
+
+        // Guard: Admin test pay-ins MUST be hard-blocked when live Paystack keys (sk_live_...) are active
+        const prevKey = process.env.PAYSTACK_SECRET_KEY;
+        process.env.PAYSTACK_SECRET_KEY = 'sk_live_simulated_production_key';
+        try {
+            const blockedLiveRes = await apiRequest('/api/admin/salary-payins', {
+                method: 'POST',
+                token: adminUser.token,
+                body: { userId: customerUser.userId, amountKobo: 10_000_000 },
+            });
+            assert.equal(blockedLiveRes.status, 403);
+            assert.equal(blockedLiveRes.body.code, 'ADMIN_TEST_PAYIN_DISABLED_IN_LIVE_MODE');
+        } finally {
+            if (prevKey === undefined) {
+                delete process.env.PAYSTACK_SECRET_KEY;
+            } else {
+                process.env.PAYSTACK_SECRET_KEY = prevKey;
+            }
+        }
     });
 
     it('provides filtered transaction history, JSON & PDF receipts, CSV & PDF statements, and admin profile/audit logs', async () => {

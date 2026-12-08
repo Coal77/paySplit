@@ -15,6 +15,11 @@ import {
 import { recordAuditLog } from './auditService.js';
 import { dispatchNotification } from './notificationService.js';
 
+function isLivePaymentProviderActive() {
+    const key = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
+    return key.startsWith('sk_live_');
+}
+
 function computePayInEligibility(row) {
     if (!row.is_active) {
         return { isEligibleForPayIn: false, ineligibilityReason: 'User account is inactive.' };
@@ -134,7 +139,13 @@ export async function getAdminOverview() {
     const uc = userCountsRes.rows[0] || {};
     const sa = salaryAggRes.rows[0] || {};
 
+    const liveProviderActive = isLivePaymentProviderActive();
+
     return {
+        environment: {
+            paymentMode: liveProviderActive ? 'live' : 'sandbox',
+            adminTestPayInEnabled: !liveProviderActive,
+        },
         metrics: {
             totalRegisteredUsers: uc.total_registered_users || 0,
             verifiedUsersCount: uc.verified_users || 0,
@@ -721,6 +732,14 @@ export async function initiateAdminSalaryPayIn({
     idempotencyKey = null,
     ipAddress = null,
 }) {
+    if (isLivePaymentProviderActive()) {
+        throw new AppError(
+            403,
+            'ADMIN_TEST_PAYIN_DISABLED_IN_LIVE_MODE',
+            'Admin test salary pay-ins are disabled when live Paystack credentials are active.'
+        );
+    }
+
     const { rows } = await pool.query(
         `
         SELECT
