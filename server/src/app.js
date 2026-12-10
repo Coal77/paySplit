@@ -20,6 +20,9 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
+// Required behind Render/Vercel/Cloudflare reverse proxies so req.ip and express-rate-limit work accurately.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(
     cors({

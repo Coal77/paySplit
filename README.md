@@ -6,6 +6,15 @@ An automated salary distribution platform that receives a user's salary into a d
 
 PaySplit automates monthly salary allocation once confirmed funds arrive in a user's dedicated collection account. Users create internal wallets (with optional savings targets), save external bank beneficiaries, configure fixed-amount or percentage-based split rules, and track every movement through a double-entry ledger, transaction history, receipts, and statements.
 
+### Documentation & Deliverables
+- **[Tool-Choice & Architecture Writeup](TOOL-CHOICES.md)** — Stack decisions, sandbox trade-offs, and engineering rationale
+- **[Deployment & Demo Video Guide](DEPLOYMENT.md)** — Free-tier Render + PostgreSQL + Vercel setup & 3–5 minute demo walkthrough script
+
+### Architecture & Financial Controls
+- **Double-Entry Ledger (`BIGINT` Kobo):** Every movement posts balanced append-only `DEBIT`/`CREDIT` entries where `SUM(debits) === SUM(credits)`. Balances (`posted`, `pendingOutflow`, `available`) are computed directly from the ledger with `SELECT ... FOR UPDATE` row locking to prevent double-spends.
+- **Deterministic Priority Split Engine:** Rules execute in `(priority ASC, created_at ASC)` order. Percentages always compute from the original confirmed salary using BigInt floor basis-point math. Insufficient funds trigger full-or-skip (`skipped_insufficient_funds`) while remaining rules continue evaluating; unallocated funds remain in the salary collection account.
+- **Idempotency & Transfer Safety:** Salary pay-ins, manual `Run Now` splits, wallet-to-salary returns, and external transfers are protected by unique idempotency keys. Uncertain/timed-out transfers hold funds in `pendingOutflow` and block retries until reconciled against Paystack. Admin sandbox pay-ins are hard-blocked (`403`) whenever live Paystack keys (`sk_live_...`) are configured.
+
 ## Tech Stack
 
 - **Frontend:** React + Vite (`react-router-dom`, `lucide-react`)
@@ -25,7 +34,7 @@ PaySplit automates monthly salary allocation once confirmed funds arrive in a us
 - [x] **Phase 4 — Double-Entry Ledger Service & Split Execution Engine:** Authoritative zero-sum double-entry ledger service (`FOR UPDATE` balance locking, idempotency, offsetting reversals), idempotent Wallet-to-Salary returns, split rules CRUD (draft/active/paused/soft-delete, one rule per destination, priority 1–10 with tie-breaker), priority-ordered automatic & manual (`Run Now`) split execution with BigInt floor percentage math from original salary and insufficient-funds skipping, Paystack transfer initiation/reconciliation/safe retry, and HMAC-SHA512 signed Paystack webhooks (`charge.success`, `transfer.success`, `transfer.failed`, `transfer.reversed`).
 - [x] **Phase 5 — Dashboard Aggregates, History, Receipts, Statements & Admin API:** Ledger-derived customer dashboard (`/api/dashboard`), searchable/filterable transaction history (`/api/transactions`), JSON & PDF receipts (`pdfkit`), reconciled CSV & PDF statements with formula-injection protection, and RBAC-protected Admin API (`/api/admin/*`) including platform metrics, user eligibility inspection, KYC review, admin-initiated sandbox salary pay-ins sharing the live split engine, audit logs, and an idempotent admin seed script (`npm run seed:admin`).
 - [x] **Phase 6 — React + Vite Web Application:** Full responsive customer web app and separate Admin Console built on the PaySplit Figma palette (`#FAF9F6`, `#121212`, `#33A7F5`), covering Auth (register, 6-digit OTP verify, login, forgot/reset password), Dashboard with copyable salary account & `Run Now` preview modal, 3-step resumable Dojah KYC with live webcam capture + image upload, Wallets CRUD + Move to Salary Account, Beneficiaries CRUD with live Paystack NUBAN lookup, Split Rule builder + Split History breakdown with transfer reconcile/retry, searchable Transactions with PDF receipts and CSV/PDF statement downloads, Settings & Notification Preferences, and the RBAC-protected Admin Console with Sandbox Salary Pay-In testing.
-- [ ] **Phase 7 — Production Deployment & Final Packaging**
+- [x] **Phase 7 — Production Deployment & Final Packaging:** Cloud PostgreSQL (`DATABASE_URL` + TLS) & reverse-proxy (`trust proxy`) hardening, graceful shutdown, `start:prod` auto-migration startup, Vercel SPA rewrites (`client/vercel.json`), Render Blueprint (`render.yaml`), required Tool-Choice Writeup (`TOOL-CHOICES.md`), and Deployment + Demo Video Guide (`DEPLOYMENT.md`).
 
 ## Implemented API Endpoints
 
@@ -178,7 +187,8 @@ See [`server/.env.example`](server/.env.example) for the complete template.
 | `PORT` | Express server port (default `5000`) |
 | `NODE_ENV` | `development`, `test`, or `production` |
 | `CLIENT_URL` | Allowed frontend origin(s) for CORS |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection settings |
+| `DATABASE_URL`, `DB_SSL` | Managed cloud PostgreSQL connection string and TLS flag (used on Render / Neon) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Local PostgreSQL connection settings (used when `DATABASE_URL` is unset) |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Bearer JWT signing secret and expiry |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Resend transactional email credentials |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_BASE_URL`, `PAYSTACK_DVA_BANK` | Paystack sandbox credentials and preferred DVA bank (`test-bank` in test mode) |
