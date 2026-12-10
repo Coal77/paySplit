@@ -13,6 +13,8 @@ import {
     escapeHtml,
     formatKoboToNaira,
     maskAccountNumber,
+    parseEmailFrom,
+    sendEmail,
     setEmailTransportForTest,
     sendSalaryReceivedEmail,
     sendKycResultEmail,
@@ -88,6 +90,79 @@ describe('Email Templates, Preferences & Deduplicated Notifications (Step 2B)', 
         assert.equal(formatKoboToNaira(60000000), 'NGN 600,000.00');
         assert.equal(maskAccountNumber('1029384756'), '******4756');
         assert.equal(maskAccountNumber('1234'), '****');
+    });
+
+    it('parses EMAIL_FROM formats and sends via Brevo REST API when BREVO_API_KEY is set', async () => {
+        assert.deepEqual(parseEmailFrom('PaySplit <hello@example.com>'), {
+            name: 'PaySplit',
+            email: 'hello@example.com',
+        });
+        assert.deepEqual(parseEmailFrom('"PaySplit Team" <team@example.com>'), {
+            name: 'PaySplit Team',
+            email: 'team@example.com',
+        });
+        assert.deepEqual(parseEmailFrom('sender@example.com'), {
+            name: 'PaySplit',
+            email: 'sender@example.com',
+        });
+
+        const prevFetch = globalThis.fetch;
+        const prevBrevoKey = process.env.BREVO_API_KEY;
+        const prevFrom = process.env.EMAIL_FROM;
+        let capturedRequest = null;
+
+        try {
+            setEmailTransportForTest(null);
+            process.env.BREVO_API_KEY = 'xkeysib-test-key';
+            process.env.EMAIL_FROM = 'PaySplit <verified@example.com>';
+            globalThis.fetch = async (url, options) => {
+                capturedRequest = { url, options, body: JSON.parse(options.body) };
+                return {
+                    ok: true,
+                    status: 201,
+                    json: async () => ({ messageId: '<brevo-msg-123>' }),
+                };
+            };
+
+            const result = await sendEmail({
+                to: 'recipient@example.com',
+                subject: 'Test OTP',
+                html: '<p>123456</p>',
+                text: '123456',
+            });
+
+            assert.equal(capturedRequest.url, 'https://api.brevo.com/v3/smtp/email');
+            assert.equal(capturedRequest.options.headers['api-key'], 'xkeysib-test-key');
+            assert.deepEqual(capturedRequest.body.sender, {
+                name: 'PaySplit',
+                email: 'verified@example.com',
+            });
+            assert.deepEqual(capturedRequest.body.to, [{ email: 'recipient@example.com' }]);
+            assert.equal(capturedRequest.body.subject, 'Test OTP');
+            assert.equal(capturedRequest.body.htmlContent, '<p>123456</p>');
+            assert.equal(capturedRequest.body.textContent, '123456');
+            assert.deepEqual(result, {
+                delivered: true,
+                provider: 'brevo',
+                providerMessageId: '<brevo-msg-123>',
+            });
+        } finally {
+            globalThis.fetch = prevFetch;
+            if (prevBrevoKey === undefined) {
+                delete process.env.BREVO_API_KEY;
+            } else {
+                process.env.BREVO_API_KEY = prevBrevoKey;
+            }
+            if (prevFrom === undefined) {
+                delete process.env.EMAIL_FROM;
+            } else {
+                process.env.EMAIL_FROM = prevFrom;
+            }
+            setEmailTransportForTest(async (email) => {
+                capturedEmails.push(email);
+                return { delivered: true, provider: 'test-capture' };
+            });
+        }
     });
 
     it('returns default notification preferences and updates optional toggles', async () => {

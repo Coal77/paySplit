@@ -46,8 +46,23 @@ function wrapEmailLayout(title, bodyHtml) {
     `.trim();
 }
 
+export function parseEmailFrom(rawFrom) {
+    const fallbackName = 'PaySplit';
+    const cleaned = String(rawFrom || '').trim();
+    const angleMatch = cleaned.match(/^(.*?)\s*<([^<>]+)>$/);
+
+    if (angleMatch) {
+        const name = angleMatch[1].trim().replace(/^["']|["']$/g, '') || fallbackName;
+        const email = angleMatch[2].trim();
+        return { name, email };
+    }
+
+    return { name: fallbackName, email: cleaned };
+}
+
 /**
  * Pluggable transactional email sender.
+ * - Uses Brevo Transactional Email REST API when BREVO_API_KEY is configured.
  * - Uses Resend REST API when RESEND_API_KEY is configured.
  * - Falls back to console logging in local development when no API key is set yet.
  */
@@ -56,10 +71,43 @@ export async function sendEmail({ to, subject, html, text }) {
         return customTestTransport({ to, subject, html, text });
     }
 
-    const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.EMAIL_FROM || 'PaySplit <onboarding@resend.dev>';
+    const brevoApiKey = String(process.env.BREVO_API_KEY || '').trim();
+    const resendApiKey = String(process.env.RESEND_API_KEY || '').trim();
+    const from = String(process.env.EMAIL_FROM || 'PaySplit <onboarding@resend.dev>').trim();
 
-    if (!apiKey) {
+    if (brevoApiKey) {
+        const sender = parseEmailFrom(from);
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                'api-key': brevoApiKey,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                sender,
+                to: [{ email: to }],
+                subject,
+                htmlContent: html,
+                textContent: text,
+            }),
+        });
+
+        if (!response.ok) {
+            const body = await response.text().catch(() => '');
+            console.error(`Brevo email delivery failed (${response.status}):`, body);
+            throw new Error(`Email provider error (${response.status}): ${body}`);
+        }
+
+        const data = await response.json().catch(() => ({}));
+        return {
+            delivered: true,
+            provider: 'brevo',
+            providerMessageId: data.messageId || null,
+        };
+    }
+
+    if (!resendApiKey) {
         if (process.env.NODE_ENV !== 'test') {
             console.log(`[email:dev] To: ${to} | Subject: ${subject}\n${text}`);
         }
@@ -69,7 +117,7 @@ export async function sendEmail({ to, subject, html, text }) {
     const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${resendApiKey}`,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({ from, to: [to], subject, html, text }),
