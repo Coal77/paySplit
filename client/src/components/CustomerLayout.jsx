@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard,
@@ -34,6 +34,7 @@ export function CustomerLayout() {
     const navigate = useNavigate();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
+    const notifRef = useRef(null);
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
 
@@ -50,6 +51,31 @@ export function CustomerLayout() {
     useEffect(() => {
         loadNotifications();
     }, [loadNotifications]);
+
+    useEffect(() => {
+        if (!notifOpen) return undefined;
+
+        function handlePointerDown(event) {
+            if (notifRef.current && !notifRef.current.contains(event.target)) {
+                setNotifOpen(false);
+            }
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === 'Escape') {
+                setNotifOpen(false);
+            }
+        }
+
+        document.addEventListener('mousedown', handlePointerDown);
+        document.addEventListener('touchstart', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handlePointerDown);
+            document.removeEventListener('touchstart', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [notifOpen]);
 
     async function handleMarkRead(id) {
         try {
@@ -158,7 +184,7 @@ export function CustomerLayout() {
                             />
                         </span>
 
-                        <div className="notif-wrapper">
+                        <div className="notif-wrapper" ref={notifRef}>
                             <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
