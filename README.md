@@ -2,6 +2,8 @@
 
 An automated salary distribution platform that receives a user's salary into a dedicated virtual collection account and distributes it across savings wallets and external bank beneficiaries based on priority-ordered rules.
 
+**Live Application:** [https://pay-split-iota.vercel.app](https://pay-split-iota.vercel.app)
+
 ## Overview
 
 PaySplit automates monthly salary allocation once confirmed funds arrive in a user's dedicated collection account. Users create internal wallets (with optional savings targets), save external bank beneficiaries, configure fixed-amount or percentage-based split rules, and track every movement through a double-entry ledger, transaction history, receipts, and statements.
