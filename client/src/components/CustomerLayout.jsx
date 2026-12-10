@@ -127,33 +127,36 @@ export function CustomerLayout() {
 
             <div className="app-main">
                 <header className="topbar">
-                    <div className="row">
+                    <div className="row topbar-user">
                         <button
                             type="button"
                             className="btn btn-secondary btn-sm mobile-menu-btn"
                             onClick={() => setDrawerOpen(true)}
                             aria-label="Open menu"
+                            style={{ flexShrink: 0 }}
                         >
                             <Menu size={18} />
                         </button>
-                        <div>
-                            <strong style={{ fontSize: 15 }}>
+                        <div className="topbar-user">
+                            <strong className="topbar-user-name" style={{ fontSize: 15 }}>
                                 {user?.firstName} {user?.lastName}
                             </strong>
                             <span
-                                className="muted"
-                                style={{ fontSize: 12.5, display: 'block', lineHeight: 1.2 }}
+                                className="muted topbar-user-email"
+                                style={{ fontSize: 12.5, lineHeight: 1.2 }}
                             >
                                 {user?.email}
                             </span>
                         </div>
                     </div>
 
-                    <div className="row">
-                        <StatusBadge
-                            status={user?.kycStatus}
-                            label={`KYC: ${String(user?.kycStatus || 'not_started').replace(/_/g, ' ')}`}
-                        />
+                    <div className="topbar-actions">
+                        <span className="topbar-kyc-badge">
+                            <StatusBadge
+                                status={user?.kycStatus}
+                                label={`KYC: ${String(user?.kycStatus || 'not_started').replace(/_/g, ' ')}`}
+                            />
+                        </span>
 
                         <div className="notif-wrapper">
                             <button

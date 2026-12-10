@@ -67,6 +67,8 @@ body {
     font-size: 15px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    max-width: 100%;
 }
 
 h1,
@@ -280,7 +282,28 @@ textarea {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
+    max-width: 100%;
+}
+
+.topbar-user {
+    min-width: 0;
+    flex: 1;
+}
+
+.topbar-user-name,
+.topbar-user-email {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .page-content {
@@ -300,6 +323,7 @@ textarea {
     border-radius: var(--radius-lg);
     padding: 22px;
     box-shadow: var(--shadow-sm);
+    min-width: 0;
 }
 
 .card-dark {
@@ -310,6 +334,7 @@ textarea {
     border-radius: var(--radius-xl);
     padding: 26px;
     box-shadow: var(--shadow-md);
+    min-width: 0;
 }
 
 .card-dark h2,
@@ -821,10 +846,29 @@ textarea {
 
 @media (max-width: 640px) {
     .page-content {
-        padding: 18px 14px;
+        padding: 16px 12px;
     }
     .topbar {
-        padding: 12px 14px;
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    .topbar-user-email {
+        display: none;
+    }
+    .topbar-kyc-badge {
+        display: none;
+    }
+    .notif-dropdown {
+        position: fixed;
+        top: 60px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+    }
+    .card,
+    .card-dark {
+        padding: 18px 16px;
     }
     .grid-4,
     .grid-3,

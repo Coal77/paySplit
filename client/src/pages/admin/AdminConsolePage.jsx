@@ -13,6 +13,7 @@ import {
     CheckCircle2,
     XCircle,
     ArrowLeft,
+    Menu,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -38,6 +39,7 @@ export function AdminConsolePage() {
     const navigate = useNavigate();
     const { user, logout, refreshUser } = useAuth();
     const [tab, setTab] = useState('overview');
+    const [drawerOpen, setDrawerOpen] = useState(false);
     const [error, setError] = useState('');
     const [toast, setToast] = useState('');
 
@@ -254,7 +256,11 @@ export function AdminConsolePage() {
 
     return (
         <div className="app-shell">
-            <aside className="sidebar">
+            <div
+                className={`sidebar-overlay ${drawerOpen ? 'open' : ''}`}
+                onClick={() => setDrawerOpen(false)}
+            />
+            <aside className={`sidebar ${drawerOpen ? 'open' : ''}`}>
                 <div className="sidebar-brand">
                     <span className="brand-mark">
                         <Shield size={18} />
@@ -273,6 +279,7 @@ export function AdminConsolePage() {
                             className={`nav-link ${tab === id ? 'active' : ''}`}
                             onClick={() => {
                                 setTab(id);
+                                setDrawerOpen(false);
                                 setToast('');
                                 setError('');
                             }}
@@ -308,13 +315,26 @@ export function AdminConsolePage() {
 
             <div className="app-main">
                 <header className="topbar">
-                    <div>
-                        <strong style={{ fontSize: 15 }}>Administrator Workspace</strong>
-                        <span className="muted" style={{ fontSize: 12.5, display: 'block' }}>
-                            {user?.firstName} {user?.lastName} · {user?.email}
-                        </span>
+                    <div className="row topbar-user">
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm mobile-menu-btn"
+                            onClick={() => setDrawerOpen(true)}
+                            aria-label="Open admin menu"
+                            style={{ flexShrink: 0 }}
+                        >
+                            <Menu size={18} />
+                        </button>
+                        <div className="topbar-user">
+                            <strong className="topbar-user-name" style={{ fontSize: 15 }}>
+                                Administrator Workspace
+                            </strong>
+                            <span className="muted topbar-user-email" style={{ fontSize: 12.5 }}>
+                                {user?.firstName} {user?.lastName} · {user?.email}
+                            </span>
+                        </div>
                     </div>
-                    <div className="row">
+                    <div className="topbar-actions">
                         {overview?.environment && (
                             <span
                                 className={`badge ${
