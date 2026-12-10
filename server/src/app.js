@@ -24,9 +24,15 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
+const allowedOrigins = process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(',')
+          .map((o) => o.trim().replace(/\/+$/, ''))
+          .filter(Boolean)
+    : null;
+
 app.use(
     cors({
-        origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((o) => o.trim()) : '*',
+        origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : '*',
     })
 );
 // Capture raw body bytes on Paystack webhooks for exact HMAC-SHA512 signature verification.

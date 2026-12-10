@@ -1,4 +1,12 @@
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+function resolveApiBase() {
+    const raw = (import.meta.env.VITE_API_URL || '/api').trim().replace(/\/+$/, '');
+    if (raw === '/api' || raw.endsWith('/api')) {
+        return raw;
+    }
+    return `${raw}/api`;
+}
+
+const API_BASE = resolveApiBase();
 const TOKEN_KEY = 'paysplit_token';
 
 export function getStoredToken() {
