@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { LoadingState } from './components/UI.jsx';
 import { CustomerLayout } from './components/CustomerLayout.jsx';
+import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
 import { RegisterPage } from './pages/auth/RegisterPage.jsx';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.jsx';
@@ -56,6 +57,7 @@ export default function App() {
         <AuthProvider>
             <BrowserRouter>
                 <Routes>
+                    <Route path="/" element={<LandingPage />} />
                     <Route
                         path="/login"
                         element={
@@ -100,7 +102,7 @@ export default function App() {
                         }
                     />
 
-                    <Route path="*" element={<Navigate to="/login" replace />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </BrowserRouter>
         </AuthProvider>

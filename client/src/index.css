@@ -833,3 +833,121 @@ textarea {
         grid-template-columns: 1fr;
     }
 }
+
+/* Landing page */
+.landing-nav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(250, 249, 246, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-default);
+}
+
+.landing-container {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.landing-nav-inner {
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.landing-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+}
+
+.landing-links a:hover {
+    color: var(--ink-primary);
+}
+
+.landing-hero {
+    padding: 72px 0 64px;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 44px;
+    align-items: center;
+}
+
+.landing-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    margin-bottom: 18px;
+}
+
+.landing-title {
+    font-size: clamp(36px, 5vw, 54px);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 18px;
+}
+
+.landing-subtitle {
+    font-size: 17px;
+    color: var(--ink-muted);
+    max-width: 520px;
+    line-height: 1.6;
+}
+
+.landing-section {
+    padding: 64px 0;
+}
+
+.sim-range {
+    width: 100%;
+    accent-color: var(--brand-primary);
+    cursor: pointer;
+}
+
+.step-num {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--brand-primary);
+    background: var(--brand-primary-soft);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+}
+
+.landing-footer {
+    border-top: 1px solid var(--border-default);
+    padding: 28px 0;
+    color: var(--ink-muted);
+    font-size: 13.5px;
+}
+
+@media (max-width: 920px) {
+    .landing-hero {
+        grid-template-columns: 1fr;
+        padding: 44px 0 36px;
+        gap: 28px;
+    }
+    .landing-links {
+        display: none;
+    }
+}
+
